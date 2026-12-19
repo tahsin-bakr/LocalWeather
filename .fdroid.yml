@@ -4,8 +4,8 @@ License: GPL-3.0-or-later
 AuthorName: Tahsin Bakr
 AuthorEmail: tahsinbakr@protonmail.com
 WebSite: https://local-weather-bhl.pages.dev
-SourceCode: https://github.com/myinstinctprojects/LocalWeather
-IssueTracker: https://github.com/myinstinctprojects/LocalWeather/issues
+SourceCode: https://github.com/tahsin-bakr/LocalWeather
+IssueTracker: https://github.com/tahsin-bakr/LocalWeather/issues
 AutoName: Local Weather
 Summary: Hourly weather, prayer times with adhan alerts, air quality
 Description: |-
@@ -20,7 +20,7 @@ Description: |-
   opened" counter that is off unless the user turns it on.
 
 RepoType: git
-Repo: https://github.com/myinstinctprojects/LocalWeather.git
+Repo: https://github.com/tahsin-bakr/LocalWeather.git
 
 Builds:
   - versionName: '3.01'
