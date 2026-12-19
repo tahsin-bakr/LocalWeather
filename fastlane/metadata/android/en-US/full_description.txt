@@ -1,0 +1,24 @@
+Local Weather gives you the hourly and daily forecast for where you are, with the details
+that matter through the day.
+
+Weather
+- Current conditions, feels-like, high and low
+- Hourly strip and a multi-day list
+- Air quality (US AQI), UV, humidity, dew point, wind, rain and cloud
+- Photographic sky backgrounds that follow the weather
+
+Prayer times
+- Times worked out on the phone for the place you choose, not fetched from a server
+- An adhan alert shortly before each prayer, on the alarm stream so it is not silenced
+  with the media volume
+- Hijri date, with a manual day adjustment when the local date differs
+- Sunrise, sunset and moon phase
+
+Places
+- The current location by GPS, plus up to ten saved cities
+- A 4x1 home-screen widget
+
+Privacy
+- No account, no ads, no analytics SDK, no Google Play Services
+- Forecast and air quality come from Open-Meteo, which needs no API key
+- An anonymous daily "app was opened" count exists but is off unless you switch it on

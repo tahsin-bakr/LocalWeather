@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF284670" android:orientation="horizontal">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:30"
+            android:textColor="#FFFFFFFF" android:textSize="30sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Wed, Dec 2"
+            android:textColor="#E6FFFFFF" android:textSize="12sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="22 جمادى الآخرة 1448 هـ"
+            android:textColor="#E6FFFFFF" android:textSize="10sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false"/>
+    </LinearLayout>
+    <View android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="14dp" android:layout_marginBottom="14dp" android:background="#4DFFFFFF"/>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="21°"
+            android:textColor="#FFFFFFFF" android:textSize="30sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Cairo"
+            android:textColor="#E6FFFFFF" android:textSize="12sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false"/>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,2 @@
+The anonymous open count is now off by default and is switched on from the line at the bottom of the main screen.
+The azan sound is resolved at runtime, so the app falls back to the phone alarm tone when the bundled tone is not part of the build.

@@ -1,0 +1,31 @@
+package com.tahsinbakr.weather;
+
+import android.content.Context;
+import java.util.*;
+
+public class Fmt {
+    static final String[] DAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
+    public static boolean h24 = true;
+    public static void init(Context c) { h24 = android.text.format.DateFormat.is24HourFormat(c); }
+    public static String temp(double t) { long r = Math.round(t); return (r < 0 ? "-" : "") + Math.abs(r) + "\u00B0"; }
+    /** Clock time from L-seconds, following the phone's 12/24 hour setting. */
+    public static String hm(long l) {
+        if (l < 0) return "--:--";
+        long s = ((l % 86400) + 86400) % 86400;
+        long h = s / 3600, m = (s % 3600) / 60;
+        if (h24) return String.format(Locale.US, "%02d:%02d", h, m);
+        return String.format(Locale.US, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
+    }
+    /** Short hour label for the hourly strip. */
+    public static String hour(long l) {
+        long s = ((l % 86400) + 86400) % 86400, h = s / 3600;
+        if (h24) return String.format(Locale.US, "%02d:00", h);
+        return (h % 12 == 0 ? 12 : h % 12) + (h < 12 ? " AM" : " PM");
+    }
+    public static String day(long dateL) {
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        c.setTimeInMillis(dateL * 1000);
+        return DAYS[c.get(Calendar.DAY_OF_WEEK) - 1];
+    }
+    public static String dur(long sec) { return (sec / 3600) + " h " + ((sec % 3600) / 60) + " min"; }
+}

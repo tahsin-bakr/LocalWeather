@@ -1,0 +1,41 @@
+Categories:
+  - Weather
+License: GPL-3.0-or-later
+AuthorName: Tahsin Bakr
+AuthorEmail: tahsinbakr@protonmail.com
+WebSite: https://local-weather-bhl.pages.dev
+SourceCode: https://github.com/myinstinctprojects/LocalWeather
+IssueTracker: https://github.com/myinstinctprojects/LocalWeather/issues
+AutoName: Local Weather
+Summary: Hourly weather, prayer times with adhan alerts, air quality
+Description: |-
+  Hourly and daily forecast, current conditions, air quality (US AQI), Hijri date, moon
+  phase, a 4x1 home-screen widget and up to ten saved places besides the current location.
+
+  Prayer times are worked out on the phone for the chosen place, with an adhan alert a few
+  minutes before each prayer. The background changes with the weather.
+
+  No account, no ads, no trackers. The app uses Open-Meteo for forecast and air quality,
+  which needs no API key. The only other network call is an anonymous daily "app was
+  opened" counter that is off unless the user turns it on.
+
+RepoType: git
+Repo: https://github.com/myinstinctprojects/LocalWeather.git
+
+Builds:
+  - versionName: '3.01'
+    versionCode: 112
+    commit: v3.01
+    subdir: .
+    build:
+      - ANDROID_HOME=$$SDK$$ ./build.sh
+    output: dist/LocalWeather-3.01-unsigned.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '3.01'
+CurrentVersionCode: 112
+
+# Optional: if the developer's own signed APK is published at a versioned URL, F-Droid can
+# verify its own build against it and ship the developer's signature instead of its own.
+# Binaries: https://local-weather-bhl.pages.dev/LocalWeather-%v.apk

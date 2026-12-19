@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tahsinbakr.weather" android:versionCode="112" android:versionName="3.01">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- v2.62: one-tap "allow background" dialog from the setup sheet (Play-policy sensitive, see BLOCKERS.md) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <queries>
+        <intent><action android:name="android.intent.action.SHOW_ALARMS"/></intent>
+        <package android:name="com.hihonor.deskclock"/>
+        <package android:name="com.huawei.deskclock"/>
+        <package android:name="com.android.deskclock"/>
+        <package android:name="com.google.android.deskclock"/>
+        <package android:name="com.sec.android.app.clockpackage"/>
+        <package android:name="com.miui.clock"/>
+        <package android:name="com.miui.securitycenter"/>
+        <package android:name="com.xiaomi.clock"/>
+        <package android:name="com.coloros.alarmclock"/>
+        <package android:name="com.oplus.alarmclock"/>
+        <package android:name="com.oneplus.deskclock"/>
+        <package android:name="com.android.BBKClock"/>
+        <package android:name="com.vivo.alarmclock"/>
+        <package android:name="com.motorola.blur.alarmclock"/>
+        <package android:name="com.asus.deskclock"/>
+        <package android:name="com.lge.clock"/>
+        <package android:name="com.sonyericsson.organizer"/>
+        <package android:name="com.android.alarmclock"/>
+        <package android:name="com.htc.android.worldclock"/>
+        <package android:name="com.transsion.deskclock"/>
+        <package android:name="com.zte.alarmclock"/>
+        <package android:name="com.lenovo.deskclock"/>
+        <package android:name="com.nothing.deskclock"/>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    </queries>
+    <application android:label="Local Weather" android:icon="@drawable/icon" android:allowBackup="false" android:supportsRtl="false"
+        android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".PlacesActivity" android:exported="false" android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <activity android:name=".AlarmOpen" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <service android:name=".AzanPlayService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <receiver android:name=".AzanReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.tahsinbakr.weather.AZAN"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".WidgetProvider" android:exported="true" android:label="Local Weather 4x1">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+        </receiver>
+    </application>
+</manifest>
