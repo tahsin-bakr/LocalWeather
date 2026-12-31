@@ -1,3 +1,20 @@
+/*
+ * Local Weather - Android weather and prayer times app
+ * Copyright (C) 2026 Tahsin Bakr
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.tahsinbakr.weather;
 
 import android.content.Context;
@@ -112,10 +129,26 @@ public class Views {
             for (int i = 0; i < n; i++) {
                 float y = rowH * i, cy = y + rowH / 2;
                 if (i > 0) { bar.setColor(0x18FFFFFF); c.drawRect(pad, y, W - pad, y + 1, bar); }
-                String nm = (i == 0) ? "Today" : Fmt.day(w.dDate[i]).substring(0, 3);
+                // v3.03: the first row is Today, the second Tomorrow (8 letters, so it is shrunk
+                // to the name column instead of running into the icon), then the weekday names
+                String nm = (i == 0) ? "Today" : (i == 1 ? "Tomorrow" : Fmt.day(w.dDate[i]).substring(0, 3));
+                float ns = dp(cx, 16);
+                name.setTextSize(ns);
+                // v3.05: the icon column moves right, so even the longest label (Tomorrow) ends
+                // with a real gap before the weather icon instead of touching it
+                float nameMax = dp(cx, 72);
+                while (name.measureText(nm) > nameMax && ns > dp(cx, 10.5f)) { ns -= dp(cx, 0.5f); name.setTextSize(ns); }
                 c.drawText(nm, pad, cy + dp(cx, 5.5f), name);
-                float ix = pad + dp(cx, 84);
-                Art.icon(c, ix, cy - dp(cx, 2), dp(cx, 15), w.dCode[i], true);
+                name.setTextSize(dp(cx, 16));
+                float ix = pad + dp(cx, 104);
+                // v3.06: the icon is centred on the day-name line, not on the whole row. The name's
+                // visual middle is its baseline minus about a third of its size, and the cloudy
+                // glyphs in Art.icon hang above the point they are given, so each kind gets the
+                // offset that puts its visible mass on that line.
+                int kind = Wx.kind(w.dCode[i]);
+                float textMid = cy + dp(cx, 5.5f) - ns * 0.36f;
+                float bias = kind == 0 ? 0f : (kind == 1 ? dp(cx, 2f) : dp(cx, 4.5f));
+                Art.icon(c, ix, textMid + bias, dp(cx, 15), w.dCode[i], true);
                 if (w.dPop[i] >= 20) {
                     pop.setTextAlign(Paint.Align.LEFT);
                     String ps = w.dPop[i] + "%";
@@ -563,8 +596,8 @@ public class Views {
             Context cx = getContext();
             float W = getWidth(), cw = W / 3f, rh = rowH();
             String[] lab = {"Temp", "Feels like", "Precipitation", "Cloud cover", "Wind", "Pressure", "Humidity", "Dew point", "UV index"};
-            String[] val = {Math.round(w.temp) + "", Math.round(w.feels) + "", String.format(java.util.Locale.US, "%.1f", w.precip).replace(".0", ""), w.cloud + "", Math.round(w.wind) + "", Math.round(w.pressure) + "", w.hum + "", Math.round(w.dew) + "", Math.round(w.uvNow) + ""};
-            String[] unit = {"\u00B0C", "\u00B0C", " mm", "%", " km/h", " hPa", "%", "\u00B0C", "/11"};
+            String[] val = {Fmt.tempNum(w.temp), Fmt.tempNum(w.feels), String.format(java.util.Locale.US, "%.1f", w.precip).replace(".0", ""), w.cloud + "", Math.round(w.wind) + "", Math.round(w.pressure) + "", w.hum + "", Fmt.tempNum(w.dew), Math.round(w.uvNow) + ""};
+            String[] unit = {Fmt.unitLabel(), Fmt.unitLabel(), " mm", "%", " km/h", " hPa", "%", Fmt.unitLabel(), "/11"};
             Paint a = tp(dp(cx, 10.5f), 0xBBFFFFFF, false), big = tp(dp(cx, 28), 0xFFFFFFFF, false), un = tp(dp(cx, 12), 0xCCFFFFFF, false);
             big.setTypeface(Fonts.light);
             for (int i = 0; i < 9; i++) {
@@ -577,7 +610,7 @@ public class Views {
                 float vw = big.measureText(val[i]);
                 String u = unit[i];
                 if (i == 4) { c.drawText(u, x + vw, by, un); c.drawText(Wx.compass(w.windDir), x + vw + un.measureText(u) + dp(cx, 4), by - dp(cx, 14), un); }
-                else c.drawText(u, x + vw, by - (u.contains("C") || u.equals("%") ? dp(cx, 10) : 0), un);
+                else c.drawText(u, x + vw, by - (u.startsWith("\u00B0") || u.equals("%") ? dp(cx, 10) : 0), un);
             }
         }
     }
@@ -665,7 +698,7 @@ public class Views {
 
     /** Tiny round icon buttons drawn in code. */
     public static class IconBtn extends View {
-        final int kind; // 0 list, 1 refresh
+        final int kind; // 0 list, 1 refresh, 2 compass
         public IconBtn(Context c, int kind) { super(c); this.kind = kind; setClickable(true); }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, u = Math.min(w, h) / 2;
@@ -673,7 +706,20 @@ public class Views {
             p.setColor(isPressed() ? 0x55FFFFFF : 0x33000000);
             c.drawCircle(cx, cy, u, p);
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(u * 0.1f); p.setColor(0xFFFFFFFF); p.setStrokeCap(Paint.Cap.ROUND);
-            if (kind == 0) {
+            if (kind == 2) {
+                // v3.02: the compass - a needle with its north half filled
+                p.setStrokeWidth(u * 0.09f);
+                c.drawLine(cx, cy + u * 0.5f, cx, cy - u * 0.5f, p);
+                Path head = new Path();
+                head.moveTo(cx, cy - u * 0.62f);
+                head.lineTo(cx - u * 0.24f, cy - u * 0.05f);
+                head.lineTo(cx + u * 0.24f, cy - u * 0.05f);
+                head.close();
+                p.setStyle(Paint.Style.FILL);
+                c.drawPath(head, p);
+                p.setStyle(Paint.Style.STROKE);
+                c.drawCircle(cx, cy, u * 0.62f, p);
+            } else if (kind == 0) {
                 for (int i = -1; i <= 1; i++) c.drawLine(cx - u * 0.35f, cy + i * u * 0.3f, cx + u * 0.45f, cy + i * u * 0.3f, p);
             } else {
                 // two circular arrows
@@ -712,6 +758,226 @@ public class Views {
                 p.setColor(i == sel ? 0xFFFFFFFF : 0x66FFFFFF);
                 c.drawCircle(getWidth() / 2f - total / 2 + i * gap, getHeight() / 2f, i == sel ? r * 1.2f : r, p);
             }
+        }
+    }
+
+    /**
+     * v3.02: the compass rose.
+     *
+     * The card turns with the phone: it is drawn rotated by -heading, so the letter N always sits
+     * at true north on the screen. Each mode carries one gold arrow, drawn the same way and at the
+     * same size: in true-north mode it points at magnetic north (the model's declination away from
+     * N), in Qibla mode at the Kaaba, where it locks bright when the phone is within two degrees.
+     *
+     * Everything drawn comes from the sensors or from Geomag; there is no placeholder needle. With
+     * no heading yet the card is drawn without one, and the centre reads --.
+     */
+    public static class CompassDial extends View {
+        public float heading = Float.NaN;      // where the top of the phone points, degrees from true north
+        public float declination = Float.NaN;  // degrees east: magnetic north is this far clockwise of N
+        public float qibla = Float.NaN;        // bearing to the Kaaba from the current position
+        public int mode = 0;                   // 0 true north, 1 Qibla
+        public boolean aligned;
+        public float tilt = 0f;                // degrees away from flat, for the "hold it flat" hint
+        public CompassDial(Context c) { super(c); }
+
+        @Override protected void onMeasure(int a, int b) {
+            // v3.03: the rose is a square of 70% of the width it is offered - so it grows on a big
+            // screen and stays clear of the cards on a small one - and never more than half the
+            // screen height, so the heading and Qibla cards stay in view under it on an A51.
+            int w = MeasureSpec.getSize(a);
+            int cap = (int) (getContext().getResources().getDisplayMetrics().heightPixels * 0.50f);
+            int size = Math.min(Math.round(w * 0.70f), cap);
+            setMeasuredDimension(size, size);
+        }
+
+        static float norm(float d) { return ((d % 360f) + 360f) % 360f; }
+
+        /**
+         * The arrow both modes share: a gold shaft and head. In Qibla mode the Kaaba sits at the tip;
+         * the true-north arrow carries no marker (v3.04). relDeg is the bearing measured clockwise
+         * from the top of the screen, so the caller passes the direction minus the heading.
+         */
+        void arrow(Canvas c, float mx, float my, float R, float relDeg, boolean bright, int marker) {
+            Context cx = getContext();
+            double a = Math.toRadians(relDeg);
+            float ux = (float) Math.sin(a), uy = (float) -Math.cos(a);
+            float tail = R * 0.26f, tip = R * 0.62f;
+            if (bright) {
+                Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+                g.setShader(new RadialGradient(mx + ux * tip, my + uy * tip, R * 0.55f, 0x55FFC83D, 0x00FFC83D, Shader.TileMode.CLAMP));
+                c.drawCircle(mx + ux * tip, my + uy * tip, R * 0.55f, g);
+                g.setShader(null);
+            }
+            Paint pa = new Paint(Paint.ANTI_ALIAS_FLAG);
+            pa.setColor(bright ? 0xFFFFE08A : 0xFFFFC83D);
+            pa.setStrokeWidth(dp(cx, 6)); pa.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(mx + ux * tail, my + uy * tail, mx + ux * (tip - dp(cx, 12)), my + uy * (tip - dp(cx, 12)), pa);
+            Path head = new Path();
+            head.moveTo(mx + ux * (tip + dp(cx, 6)), my + uy * (tip + dp(cx, 6)));
+            head.lineTo(mx + ux * (tip - dp(cx, 16)) - uy * dp(cx, 11), my + uy * (tip - dp(cx, 16)) + ux * dp(cx, 11));
+            head.lineTo(mx + ux * (tip - dp(cx, 16)) + uy * dp(cx, 11), my + uy * (tip - dp(cx, 16)) - ux * dp(cx, 11));
+            head.close();
+            pa.setStyle(Paint.Style.FILL);
+            c.drawPath(head, pa);
+            if (marker != 1) return;   // v3.04: the true-north arrow carries no marker, just the head
+            float kx = mx + ux * (tip + dp(cx, 9)), ky = my + uy * (tip + dp(cx, 9));
+            {
+                // the Kaaba: a small square with the kiswa band
+                float ks = dp(cx, 8);
+                Paint pk = new Paint(Paint.ANTI_ALIAS_FLAG);
+                pk.setColor(0xFF10141C);
+                c.drawRoundRect(new RectF(kx - ks, ky - ks, kx + ks, ky + ks), dp(cx, 2), dp(cx, 2), pk);
+                pk.setStyle(Paint.Style.STROKE); pk.setStrokeWidth(dp(cx, 1)); pk.setColor(0xFFFFC83D);
+                c.drawRoundRect(new RectF(kx - ks, ky - ks, kx + ks, ky + ks), dp(cx, 2), dp(cx, 2), pk);
+                pk.setStyle(Paint.Style.FILL);
+                c.drawRect(new RectF(kx - ks, ky - dp(cx, 2.5f), kx + ks, ky + dp(cx, 0.5f)), pk);
+            }
+        }
+        static String cardinal(float deg) {
+            String[] n = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
+            return n[Math.round(norm(deg) / 22.5f) % 16];
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            Context cx = getContext();
+            float W = getWidth(), H = getHeight();
+            float mx = W / 2f, my = H / 2f;
+            float R = Math.min(W, H) / 2f - dp(cx, 8);
+            boolean have = !Float.isNaN(heading);
+            float rot = have ? heading : 0f;
+
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(0x2E000000);
+            c.drawCircle(mx, my, R, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(cx, 1)); p.setColor(0x33FFFFFF);
+            c.drawCircle(mx, my, R, p);
+            p.setStyle(Paint.Style.FILL);
+
+            c.save();
+            c.rotate(-rot, mx, my);
+
+            // ticks: every 5 degrees, longer every 15 and 30
+            for (int d = 0; d < 360; d += 5) {
+                double a = Math.toRadians(d);
+                float sx = (float) Math.sin(a), sy = (float) -Math.cos(a);
+                boolean major = d % 30 == 0, mid = d % 15 == 0;
+                float r0 = R - dp(cx, major ? 17 : mid ? 12 : 7);
+                p.setColor(major ? 0xCCFFFFFF : 0x66FFFFFF);
+                p.setStrokeWidth(dp(cx, major ? 1.8f : 1f));
+                c.drawLine(mx + sx * r0, my + sy * r0, mx + sx * (R - dp(cx, 2.5f)), my + sy * (R - dp(cx, 2.5f)), p);
+            }
+
+            // cardinal letters and the numbers between them, each turned back upright so the card
+            // stays readable at any rotation
+            String[] card = {"N", "E", "S", "W"};
+            Paint pl = tp(dp(cx, 17), 0xFFFFFFFF, true);
+            pl.setTextAlign(Paint.Align.CENTER);
+            for (int k = 0; k < 4; k++) {
+                double a = Math.toRadians(k * 90);
+                float lx = mx + (float) Math.sin(a) * (R - dp(cx, 30));
+                float ly = my - (float) Math.cos(a) * (R - dp(cx, 30)) + dp(cx, 6);
+                c.save(); c.rotate(rot, lx, ly);
+                pl.setColor(k == 0 ? 0xFFFFC83D : 0xE6FFFFFF);
+                c.drawText(card[k], lx, ly, pl);
+                c.restore();
+            }
+            Paint pn = tp(dp(cx, 11.5f), 0xB8FFFFFF, false);
+            pn.setTextAlign(Paint.Align.CENTER);
+            for (int d = 30; d < 360; d += 30) {
+                if (d % 90 == 0) continue;
+                double a = Math.toRadians(d);
+                float lx = mx + (float) Math.sin(a) * (R - dp(cx, 31));
+                float ly = my - (float) Math.cos(a) * (R - dp(cx, 31)) + dp(cx, 4);
+                c.save(); c.rotate(rot, lx, ly);
+                c.drawText(String.valueOf(d), lx, ly, pn);
+                c.restore();
+            }
+
+            c.restore();
+
+            // v3.03: one arrow per mode, drawn the same way and at the same size. In Qibla mode it
+            // points at the Kaaba; in true-north mode at magnetic north. It turns with the phone, not
+            // with the card, so the tip always shows which way to turn.
+            if (have) {
+                if (mode == 1 && !Float.isNaN(qibla)) {
+                    float rel = (float) ((qibla - heading + 540) % 360 - 180);
+                    arrow(c, mx, my, R, rel, aligned, 1);
+                } else if (mode == 0) {
+                    float d = Float.isNaN(declination) ? 0f : declination;
+                    float rel = (float) ((d - heading + 540) % 360 - 180);
+                    arrow(c, mx, my, R, rel, false, 0);
+                }
+            }
+
+            // v3.03: the centre is two short lines - the degrees with their sixteen-point letter,
+            // then a one- or two-word description - and both are fitted inside the clear middle of
+            // the rose (the tick numbers sit at R-31dp) instead of running into them.
+            String deg = have ? String.valueOf(Math.round(norm(heading))) + "\u00B0" : "--\u00B0";
+            String let = have ? cardinal(heading) : "";
+            Paint pdeg = tp(dp(cx, 34), 0xFFFFFFFF, false);
+            pdeg.setTypeface(Fonts.light);
+            pdeg.setTextAlign(Paint.Align.LEFT);
+            Paint plet = tp(dp(cx, 13), 0xFFFFFFff, true);
+            plet.setTextAlign(Paint.Align.LEFT);
+            float size = dp(cx, 34);
+            float wDeg = pdeg.measureText(deg);
+            float wLet = let.length() > 0 ? plet.measureText(let) + dp(cx, 6) : 0;
+            while (wDeg + wLet > R * 1.30f && size > dp(cx, 22)) {
+                size -= dp(cx, 1); pdeg.setTextSize(size); wDeg = pdeg.measureText(deg);
+            }
+            float x0 = mx - (wDeg + wLet) / 2f;
+            c.drawText(deg, x0, my + dp(cx, 9), pdeg);
+            if (wLet > 0) c.drawText(let, x0 + wDeg + dp(cx, 6), my + dp(cx, 9), plet);
+            String sub = !have ? "waiting for the sensors"
+                : (mode == 0 ? "true north" : (aligned ? "facing the Qibla" : "turn to the Qibla"));
+            Paint pcn = tp(dp(cx, 11.5f), 0xCCFFFFFF, true);
+            pcn.setTextAlign(Paint.Align.CENTER);
+            float ds = dp(cx, 11.5f);
+            while (pcn.measureText(sub) > R * 1.10f && ds > dp(cx, 9)) { ds -= dp(cx, 0.5f); pcn.setTextSize(ds); }
+            c.drawText(sub, mx, my + dp(cx, 28), pcn);
+        }
+    }
+
+    /**
+     * v3.03: the small rose on the main screen's compass card. It is the same idea as the compass
+     * screen's dial, at card size: a ring of ticks with N marked, and a needle pointing at true
+     * north for the heading the phone currently has. With no reading yet there is no needle.
+     */
+    public static class MiniCompass extends View {
+        public float heading = Float.NaN;
+        public MiniCompass(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            Context cx = getContext();
+            float w = getWidth(), h = getHeight();
+            float mx = w / 2f, my = h / 2f, R = Math.min(w, h) / 2f - dp(cx, 1.5f);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(0x33FFFFFF);
+            c.drawCircle(mx, my, R, p);
+            p.setStyle(Paint.Style.STROKE);
+            for (int d = 0; d < 360; d += 30) {
+                double a = Math.toRadians(d);
+                float sx = (float) Math.sin(a), sy = (float) -Math.cos(a);
+                p.setColor(d == 0 ? 0xFFFFC83D : 0x77FFFFFF);
+                p.setStrokeWidth(dp(cx, d == 0 ? 1.8f : 1f));
+                c.drawLine(mx + sx * (R - dp(cx, 4.5f)), my + sy * (R - dp(cx, 4.5f)),
+                           mx + sx * (R - dp(cx, 0.5f)), my + sy * (R - dp(cx, 0.5f)), p);
+            }
+            Paint pt = tp(dp(cx, 9.5f), 0xFFFFC83D, true);
+            pt.setTextAlign(Paint.Align.CENTER);
+            c.drawText("N", mx, my - R + dp(cx, 13), pt);
+            if (!Float.isNaN(heading)) {
+                double a = Math.toRadians(-heading);
+                float ux = (float) Math.sin(a), uy = (float) -Math.cos(a);
+                Paint n = new Paint(Paint.ANTI_ALIAS_FLAG);
+                n.setStrokeWidth(dp(cx, 2.6f)); n.setStrokeCap(Paint.Cap.ROUND);
+                n.setColor(0xFFFF6B5A);
+                c.drawLine(mx + ux * R * 0.22f, my + uy * R * 0.22f, mx + ux * R * 0.74f, my + uy * R * 0.74f, n);
+                n.setColor(0x99D0D8E8);
+                c.drawLine(mx - ux * R * 0.22f, my - uy * R * 0.22f, mx - ux * R * 0.55f, my - uy * R * 0.55f, n);
+            }
+            p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF);
+            c.drawCircle(mx, my, dp(cx, 2.2f), p);
         }
     }
 }

@@ -1,0 +1,5 @@
+Version 3.09
+
+- The "Anonymous open count" line and its tap-to-toggle are gone from the About block.
+- The anonymous open count itself is unchanged: at most one empty request a day per install,
+  with no identifier of any kind, and the site keeps only a number.

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tahsinbakr.weather" android:versionCode="112" android:versionName="3.01">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tahsinbakr.weather" android:versionCode="120" android:versionName="3.09">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -52,6 +53,8 @@
         </activity>
         <activity android:name=".PlacesActivity" android:exported="false" android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+        <activity android:name=".CompassActivity" android:exported="false" android:screenOrientation="portrait"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
         <activity android:name=".AlarmOpen" android:exported="false" android:excludeFromRecents="true" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <service android:name=".AzanPlayService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>

@@ -1,3 +1,20 @@
+/*
+ * Local Weather - Android weather and prayer times app
+ * Copyright (C) 2026 Tahsin Bakr
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.tahsinbakr.weather;
 
 import android.Manifest;
@@ -7,6 +24,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.*;
 import android.location.Location;
 import android.os.*;
 import android.view.*;
@@ -26,6 +44,9 @@ public class MainActivity extends Activity {
     ScrollView scroll;
     LinearLayout content, hero;
     TextView city, sub, temp, cond, hilo, status, feels;
+    /** v3.08: the C/F control, drawn as part of the temperature row. */
+    TextView unitBtn;
+    LinearLayout tempRow;
     Views.Dots dots;
     Views.HourlyStrip hourly;
     Views.PrayerCard prayer;
@@ -41,6 +62,38 @@ public class MainActivity extends Activity {
     TextView banner;
     FrameLayout rootView;
     Guide guide;
+    /** v3.03: the live rose on the compass card under the prayer times. */
+    Views.MiniCompass mini;
+    TextView cmpSub;
+    SensorManager smMini;
+    Sensor rotMini;
+    float miniDecl = Float.NaN;
+    float miniSin = Float.NaN, miniCos = Float.NaN;
+    long miniAt;
+    final float[] miniR = new float[9], miniO = new float[3];
+    final android.hardware.SensorEventListener miniListener = new android.hardware.SensorEventListener() {
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            SensorManager.getRotationMatrixFromVector(miniR, e.values);
+            SensorManager.getOrientation(miniR, miniO);
+            float s = (float) Math.sin(miniO[0]), co = (float) Math.cos(miniO[0]);
+            if (Float.isNaN(miniSin)) { miniSin = s; miniCos = co; }
+            else { miniSin = miniSin * 0.85f + s * 0.15f; miniCos = miniCos * 0.85f + co * 0.15f; }
+            float mag = (float) Math.toDegrees(Math.atan2(miniSin, miniCos));
+            float h = ((mag + (Float.isNaN(miniDecl) ? 0f : miniDecl)) % 360f + 360f) % 360f;
+            if (mini != null) {
+                mini.heading = h;
+                long now = SystemClock.uptimeMillis();
+                if (now - miniAt > 150) { miniAt = now; mini.invalidate(); if (cmpSub != null) cmpSub.setText(Math.round(h) + "\u00B0 " + cardinal(h) + " \u00B7 true north"); }
+            }
+        }
+        public void onAccuracyChanged(Sensor s, int a) {}
+    };
+
+    static String cardinal(float deg) {
+        String[] n = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
+        return n[Math.round((((deg % 360f) + 360f) % 360f) / 22.5f) % 16];
+    }
+
     /** v2.57: the place whose content is on screen, so only a real change of place starts the page at the top. */
     String shownKey;
     /** v2.57: scroll position held across an in-place change (toggle, test alert, guide dismiss, resume). */
@@ -76,9 +129,9 @@ public class MainActivity extends Activity {
             getSharedPreferences("wx", 0).edit().putBoolean("askedLoc", true).apply();
             requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 7);
         }
-        // v2.80: one anonymous "opened" ping. Fires on its own daemon thread after the
-        // screen is built, so a slow or dead network cannot delay or disturb the first
-        // frame, and a failure is silent.
+        // v3.09: one anonymous "opened" count a day, no switch and no visible line.
+        // It runs on its own daemon thread after the screen is built, so a slow or dead
+        // network cannot delay or disturb the first frame, and a failure is silent.
         OpenPing.maybePing(this);
     }
 
@@ -195,9 +248,40 @@ public class MainActivity extends Activity {
         hero.addView(city, nl);
         hero.addView(sub, nl);
         hero.addView(dots, new LinearLayout.LayoutParams(dpi(120), dpi(18)));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        // v3.08: the unit button and the big figure are one row, so the control reads as part of the
+        // temperature and never floats off on its own. The row is centred as a unit.
+        temp.setSingleLine(true);
+        temp.setGravity(Gravity.CENTER);
+        temp.setAutoSizeTextTypeUniformWithConfiguration(48, 100, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+        unitBtn = tv(Fmt.unitLabel(), 16, 0xFFFFFFFF, 2);
+        unitBtn.setSingleLine(true);
+        unitBtn.setGravity(Gravity.CENTER);
+        unitBtn.setIncludeFontPadding(false);
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        pill.setCornerRadius(dpi(16));
+        pill.setColor(0x38FFFFFF);
+        pill.setStroke(dpi(1), 0x70FFFFFF);
+        unitBtn.setBackground(pill);
+        unitBtn.setOnClickListener(v -> {
+            int u = store.unit() == 1 ? 0 : 1;
+            store.setUnit(u);
+            Fmt.setUnit(u);
+            applyUnit();
+        });
+        tempRow = new LinearLayout(this);
+        tempRow.setOrientation(LinearLayout.HORIZONTAL);
+        tempRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
+        tempRow.addView(unitBtn, new LinearLayout.LayoutParams(dpi(48), dpi(32)));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.leftMargin = dpi(14);
+        tempRow.addView(temp, tlp);
+        // the widest case (a minus and three Fahrenheit digits) has to stay on one line beside the
+        // button at 360dp, so the figure is bounded by the space that is actually left for it
+        temp.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dpi(24) - dpi(48) - dpi(14) - dpi(10));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
         tl.topMargin = dpi(10);
-        hero.addView(temp, tl);
+        hero.addView(tempRow, tl);
         hero.addView(cond, wl);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
         hl.topMargin = dpi(4);
@@ -285,6 +369,28 @@ public class MainActivity extends Activity {
         banner.setOnClickListener(v -> openSetup());
         addCard(banner);
         addCard(pcard);
+        // v3.03: the compass card sits right under the prayer times - a live rose showing which way
+        // the phone points, and the way into the compass screen.
+        LinearLayout cmpRow = new LinearLayout(this);
+        cmpRow.setOrientation(LinearLayout.HORIZONTAL);
+        cmpRow.setGravity(Gravity.CENTER_VERTICAL);
+        cmpRow.setPadding(dpi(16), dpi(2), dpi(14), dpi(14));
+        mini = new Views.MiniCompass(this);
+        cmpRow.addView(mini, new LinearLayout.LayoutParams(dpi(48), dpi(48)));
+        LinearLayout cmpCol = new LinearLayout(this);
+        cmpCol.setOrientation(LinearLayout.VERTICAL);
+        TextView cmpT = tv("True north and Qibla", 16, 0xFFFFFFFF, 0);
+        cmpT.setGravity(Gravity.LEFT);
+        cmpSub = tv("Live from the phone's compass", 12.5f, 0xAAFFFFFF, 0);
+        cmpSub.setGravity(Gravity.LEFT);
+        cmpCol.addView(cmpT, new LinearLayout.LayoutParams(-2, -2));
+        cmpCol.addView(cmpSub, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams cmpLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        cmpLp.leftMargin = dpi(14);
+        cmpRow.addView(cmpCol, cmpLp);
+        cmpRow.addView(tv("\u203A", 24, 0xCCFFFFFF, 3), new LinearLayout.LayoutParams(-2, -2));
+        cmpRow.setOnClickListener(v -> startActivity(new Intent(this, CompassActivity.class)));
+        addCard(card("COMPASS", cmpRow, false));
         azanTog.setOnClickListener(v -> toggleAzan((TextView) v));
         azanTry.setOnClickListener(v -> {
             holdScroll();
@@ -310,13 +416,6 @@ public class MainActivity extends Activity {
         footer = tv("", 11, 0x99FFFFFF, 0);
         footer.setShadowLayer(0, 0, 0, 0);
         footer.setPadding(dpi(20), dpi(18), dpi(20), dpi(10));
-        // v3.01: the anonymous open count is opt-in, and this is where it is switched on.
-        footer.setOnClickListener(v -> {
-            boolean on = !OpenPing.enabled(this);
-            OpenPing.setEnabled(this, on);
-            applyFooter();
-            if (on) OpenPing.maybePing(this);
-        });
         content.addView(footer, new LinearLayout.LayoutParams(-1, -2));
 
         // top buttons (kept above the scroll)
@@ -524,9 +623,30 @@ public class MainActivity extends Activity {
         content.addView(c, lp);
     }
 
+    /** v3.03: the compass card's rose listens only while this screen is in front. */
+    void startMiniCompass() {
+        try {
+            smMini = (SensorManager) getSystemService(SENSOR_SERVICE);
+            if (smMini == null || mini == null) return;
+            rotMini = smMini.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+            if (rotMini == null) rotMini = smMini.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+            if (rotMini == null) return;
+            try {
+                Wx.Place p = store.current();
+                if (p != null) miniDecl = (float) Geomag.declination(p.lat, p.lon, 0, CompassActivity.decimalYear(System.currentTimeMillis()));
+            } catch (Throwable ignore) {}
+            smMini.registerListener(miniListener, rotMini, SensorManager.SENSOR_DELAY_UI);
+        } catch (Throwable ignore) {}
+    }
+
+    void stopMiniCompass() {
+        try { if (smMini != null) smMini.unregisterListener(miniListener); } catch (Throwable ignore) {}
+    }
+
     @Override protected void onResume() {
         super.onResume();
         Fmt.init(this);
+        startMiniCompass();
         showPlace(false);
         if (store.followsGps() && Store.hasLoc(this) && store.gpsAge() > 2 * 60 * 1000) locateAndRefresh();
         WidgetProvider.schedule(this);
@@ -572,12 +692,9 @@ public class MainActivity extends Activity {
     }
 
     boolean locTried;
-    /** v3.01: the credits block plus the opt-in line for the anonymous open count. */
+    /** v3.09: the credits block, then the owner line. Nothing about the open counter. */
     void applyFooter() {
-        boolean on = OpenPing.enabled(this);
-        footer.setText(footerBase + "\n\nAnonymous open count: "
-            + (on ? "On \u00B7 tap to stop" : "Off \u00B7 tap to allow one count a day")
-            + "\n\nTahsin Bakr \u00B7 tahsinbakr@protonmail.com\nLocal Weather v" + ver());
+        footer.setText(footerBase + "\n\nTahsin Bakr \u00B7 tahsinbakr@protonmail.com\nLocal Weather v" + ver());
     }
 
     String ver() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
@@ -604,7 +721,7 @@ public class MainActivity extends Activity {
         if (!loading) refresh(store.current());
         ui.postDelayed(this, 4L * 3600 * 1000);
     } };
-    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(auto); ui.removeCallbacks(minute); if (guide != null) { guide.cancel(); guide = null; } }
+    @Override protected void onPause() { super.onPause(); ui.removeCallbacks(auto); ui.removeCallbacks(minute); if (guide != null) { guide.cancel(); guide = null; } stopMiniCompass(); }
 
     void refresh(final Wx.Place p) {
         if (loading) return;
@@ -688,6 +805,16 @@ public class MainActivity extends Activity {
             if (scroll.getScrollY() != y) scroll.scrollTo(0, y);
             holdY = -1;
         } });
+    }
+
+    /** v3.08: repaint every temperature on the screen after the unit changes, without a refetch. */
+    void applyUnit() {
+        unitBtn.setText(Fmt.unitLabel());
+        if (cur == null) return;
+        temp.setText(Fmt.temp(cur.temp));
+        hilo.setText("H " + Fmt.temp(cur.dMax[0]) + "   \u00B7   L " + Fmt.temp(cur.dMin[0]));
+        feels.setText("Feels like " + Fmt.temp(cur.feels));
+        hourly.invalidate(); daily.invalidate(); tiles.invalidate();
     }
 
     void render(Wx.Place p, Wx.Weather w) {

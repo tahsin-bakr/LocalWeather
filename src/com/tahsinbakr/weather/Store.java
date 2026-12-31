@@ -1,3 +1,20 @@
+/*
+ * Local Weather - Android weather and prayer times app
+ * Copyright (C) 2026 Tahsin Bakr
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.tahsinbakr.weather;
 
 import android.content.*;
@@ -21,6 +38,9 @@ public class Store {
     public void setAzanOn(boolean on) { sp.edit().putBoolean("azanOn", on).apply(); }
     public int hijriAdj() { return Math.max(-2, Math.min(2, sp.getInt("hijAdj", 0))); }
     public void setHijriAdj(int a) { sp.edit().putInt("hijAdj", Math.max(-2, Math.min(2, a))).apply(); }
+    /** v3.08: temperature unit, 0 = Celsius, 1 = Fahrenheit. The one stored copy of the choice. */
+    public int unit() { return sp.getInt("unit", 0) == 1 ? 1 : 0; }
+    public void setUnit(int u) { sp.edit().putInt("unit", u == 1 ? 1 : 0).apply(); }
     public Store(Context c) { sp = c.getApplicationContext().getSharedPreferences("wx", Context.MODE_PRIVATE); }
 
     public List<Wx.Place> saved() {

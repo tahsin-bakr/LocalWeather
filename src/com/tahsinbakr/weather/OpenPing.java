@@ -1,3 +1,20 @@
+/*
+ * Local Weather - Android weather and prayer times app
+ * Copyright (C) 2026 Tahsin Bakr
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 package com.tahsinbakr.weather;
 
 import android.content.Context;
@@ -11,7 +28,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * v2.80: one anonymous "the app was opened" ping, and since v3.01 only when the user opts in.
+ * v3.09: one anonymous "the app was opened" count a day, with no switch and no visible line.
  *
  * It sends nothing about the person or the phone: no advertising id, no android
  * id, no model, no location, no install id, no cookie, no user agent of our own.
@@ -37,24 +54,9 @@ final class OpenPing {
     private static final String ENDPOINT = "https://local-weather-bhl.pages.dev/api/open";
     private static final String PREFS = "wx";
     private static final String KEY_DAY = "openPingDay";
-    private static final String KEY_ON = "openPingOn";
     private static final boolean TEST_BUILD = false;
 
     private OpenPing() {}
-
-    /**
-     * v3.01: opt-in. Off unless the user turns it on from the line in the footer, so nothing
-     * leaves the phone by default. Nothing else about the ping changes.
-     */
-    static boolean enabled(Context ctx) {
-        try { return ctx.getSharedPreferences(PREFS, 0).getBoolean(KEY_ON, false); }
-        catch (Throwable t) { return false; }
-    }
-
-    static void setEnabled(Context ctx, boolean on) {
-        try { ctx.getSharedPreferences(PREFS, 0).edit().putBoolean(KEY_ON, on).apply(); }
-        catch (Throwable t) {}
-    }
 
     /** Fire and forget. Safe to call from onCreate; returns immediately. */
     static void maybePing(final Context ctx) {
@@ -66,7 +68,6 @@ final class OpenPing {
             return;
         }
         if (app == null) return;
-        if (!enabled(app)) return;   // v3.01: opt-in, off by default
         Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 try {

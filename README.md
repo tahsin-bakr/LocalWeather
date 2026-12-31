@@ -11,6 +11,25 @@ sky backgrounds that follow the weather.
 - Language: Java, plain Android framework
 - No Gradle, no third-party libraries, no Google Play Services, no Firebase, no analytics SDK
 
+## Download
+
+The app is distributed as a direct APK from its own page, in Arabic and English:
+
+- https://local-weather-bhl.pages.dev (Arabic)
+- https://local-weather-bhl.pages.dev/en/ (English)
+
+There is no Google Play listing. The APK there is signed with a key that is not in this
+repository; a build made from this source is unsigned until you sign it yourself (see
+below).
+
+## Screenshots
+
+![Home screen](fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg)
+![Hourly forecast](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg)
+![Saved places](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg)
+![Prayer times](fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg)
+![Settings](fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg)
+
 ## Building
 
 Requirements: JDK 17 and an Android SDK with build-tools 34.0.0 and platform 34.
@@ -56,10 +75,10 @@ fastlane/metadata/        store metadata (title, descriptions, icon)
 
 ## Network use
 
-The app talks only to those services. It also has an anonymous "the app was opened" counter that
-posts one empty request a day to the developer's own site. It is **off by default** and is switched
-on from the line at the bottom of the main screen. It sends no identifier, no location and no
-device information; the site keeps a count.
+The app talks only to those services. It also sends an anonymous "the app was opened" counter: at most one empty request a day
+per install to the developer's own site. It carries no identifier, no location, no advertising
+or device id, and the site keeps only a count. There is no switch for it in 3.09: the line in
+the About block that used to turn it on was removed.
 
 ## Licence
 
