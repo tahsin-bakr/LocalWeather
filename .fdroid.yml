@@ -23,18 +23,18 @@ RepoType: git
 Repo: https://github.com/tahsin-bakr/LocalWeather.git
 
 Builds:
-  - versionName: '3.15'
-    versionCode: 126
-    commit: v3.15
+  - versionName: '3.17'
+    versionCode: 128
+    commit: v3.17
     subdir: .
     build:
       - ANDROID_HOME=$$SDK$$ ./build.sh
-    output: dist/LocalWeather-3.15-unsigned.apk
+    output: dist/LocalWeather-3.17-unsigned.apk
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: '3.15'
-CurrentVersionCode: 126
+CurrentVersion: '3.17'
+CurrentVersionCode: 128
 
 # Optional: if the developer's own signed APK is published at a versioned URL, F-Droid can
 # verify its own build against it and ship the developer's signature instead of its own.

@@ -1,0 +1,4 @@
+Version 3.17
+
+- The next-pass line on the station screen is green, so the next pass stands out from the rest of the card.
+- The next-pass row on the ISS card shows the local time at the station's own position, not the phone's.

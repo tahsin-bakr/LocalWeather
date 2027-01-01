@@ -64,6 +64,9 @@ public class IssActivity extends Activity {
 
     IssMap map;
     TextView speed, unit, state, under, altV, latV, lonV, visV, footV, distV, distLbl, mapLine, belowLine, footer;
+    /** v3.16: when the station is next over the place the app is set to. */
+    TextView passLine;
+    long passAt;
     /** The colour of the ground under the station, cross-faded between four palettes. */
     final int[] pal = {0xFF08101F, 0xFF0A1730, 0xFF04070F};
     final int[] want = {0xFF08101F, 0xFF0A1730, 0xFF04070F};
@@ -235,8 +238,15 @@ public class IssActivity extends Activity {
         srow.addView(state, sl);
         sc.addView(srow);
         under = tv("Ground speed", 12.5f, 0x99FFFFFF, 0);
-        under.setPadding(dpi(16), dpi(2), dpi(16), dpi(14));
+        under.setPadding(dpi(16), dpi(2), dpi(16), dpi(6));
         sc.addView(under);
+        // v3.16: the next pass over the place the app is set to, worked out on the phone from the
+        // same element set the pass alarm uses, so it is there offline too.
+        // v3.17: green, in the same family as the LIVE pill's accent and the app's own "set" green,
+        // so it reads as a live fact about his place on the dark card. Same size and weight as before.
+        passLine = tv("Working out the next pass\u2026", 13, 0xFF9CE8B0, 0);
+        passLine.setPadding(dpi(16), 0, dpi(16), dpi(14));
+        sc.addView(passLine);
         addCard(sc);
 
         // ---- map
@@ -429,6 +439,7 @@ public class IssActivity extends Activity {
         if (tle == null) tle = IssPass.cachedTle(this);
         ui.post(frame);
         ui.post(poll);
+        ui.postDelayed(this::refreshPass, 400);
         if (tle == null) {
             io.execute(() -> {
                 try { IssPass.refreshTle(IssActivity.this); } catch (Throwable ignore) {}
@@ -443,6 +454,42 @@ public class IssActivity extends Activity {
         ui.removeCallbacks(poll);
         if (io != null) { io.shutdownNow(); io = null; }
         super.onPause();
+    }
+
+    /**
+     * v3.16: the next pass over the place the app is set to. Same arithmetic as the pass alarm, on the
+     * same element set, on a worker thread; the line says when, how high and how long, or says there
+     * is none in the window instead of showing something stale.
+     */
+    void refreshPass() {
+        final IssOrbit.Tle t = tle != null ? tle : IssPass.cachedTle(this);
+        final Wx.Place p = place();
+        if (t == null || p == null) {
+            if (passLine != null) passLine.setText("Next pass: the station's orbit is not on the phone yet");
+            return;
+        }
+        if (io == null || io.isShutdown()) return;
+        final long now = System.currentTimeMillis();
+        io.execute(() -> {
+            final IssOrbit.Pass pass = IssOrbit.nextPass(t, p.lat, p.lon, now + 1000L, IssPass.DAYS, IssPass.MIN_EL);
+            ui.post(() -> {
+                if (passLine == null) return;
+                String where = p.name == null || p.name.trim().length() == 0 ? "your place" : p.name.trim();
+                if (pass == null) {
+                    passLine.setText("No pass over " + where + " in the next " + IssPass.DAYS + " days");
+                } else {
+                    passLine.setText("Over " + where + ": " + IssPass.when(pass.riseMs) + " \u00B7 "
+                        + Math.round(pass.maxEl) + "\u00B0 high \u00B7 "
+                        + String.format(Locale.US, "%.1f", pass.durationMin()) + " min");
+                }
+                passAt = System.currentTimeMillis();
+            });
+        });
+    }
+
+    /** The place the app is showing, named the way the weather card names it. */
+    Wx.Place place() {
+        try { return store.current(); } catch (Throwable t) { return null; }
     }
 
     /** One frame: move the marker, and once a second refresh the figures and the ground track. */
@@ -586,6 +633,7 @@ public class IssActivity extends Activity {
         skyFor(got);
         updateMapLine();
         if (tle == null) fetchTrack();
+        if (passAt == 0) refreshPass();
     }
 
     /** The figures beside the map. Called once a second, from the live position, not from the feed. */
