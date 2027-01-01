@@ -1,4 +1,10 @@
 Version 3.18
 
-- The station pass alarm now rings for five seconds and stops by itself instead of sounding until dismissed.
-- The pass screen caption says so.
+Compass
+- A live compass card under the prayer times, and a full-screen compass.
+- True north mode corrects the phone's heading with the local magnetic declination, computed on the phone from IGRF-14 and working offline, and shows the declination and the magnetic heading.
+- Qibla mode shows the bearing and distance to Makkah, with an arrow that turns with the phone and a light and vibration within 2 degrees.
+
+Space station
+- A card with the next pass and a pass alarm, and a station screen with live speed, altitude, latitude and longitude, sunlight or shadow, the visible ground width, a world map with the ground track (36 minutes behind and 40 minutes ahead), a line naming the ground below and the sun's height there, and a marker recalculated 20 times a second.
+- A five-second pass alarm opens the station screen over the lock screen. All of it is worked out offline from the orbit.
