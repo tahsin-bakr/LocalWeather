@@ -1,0 +1,4 @@
+Version 3.18
+
+- The station pass alarm now rings for five seconds and stops by itself instead of sounding until dismissed.
+- The pass screen caption says so.

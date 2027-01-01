@@ -118,7 +118,7 @@ public class IssActivity extends Activity {
 
     /** Stop the sound and land in the app, which is what dismissing an alarm should do. */
     void dismiss() {
-        try { startService(new Intent(this, IssPlayService.class).setAction(IssPass.STOP)); } catch (Throwable ignore) {}
+        try { IssPass.cancelNotification(this); } catch (Throwable ignore) {}
         try { startActivity(new Intent(this, MainActivity.class)); } catch (Throwable ignore) {}
         finish();
     }
@@ -330,8 +330,8 @@ public class IssActivity extends Activity {
         body.addView(stop, new LinearLayout.LayoutParams(-1, -2));
 
         String hintText = passMax() > 0
-            ? "Highest " + Math.round(passMax()) + "\u00B0 above the horizon \u00B7 the sound stops when you dismiss"
-            : "The sound stops when you dismiss";
+            ? "Highest " + Math.round(passMax()) + "\u00B0 above the horizon \u00B7 the sound stops by itself after 5 seconds"
+            : "The sound stops by itself after 5 seconds";
         TextView hint = tv(hintText, 11.5f, 0x99FFFFFF, 0);
         hint.setPadding(0, dpi(9), 0, dpi(4));
         body.addView(hint, new LinearLayout.LayoutParams(-1, -2));

@@ -32,6 +32,7 @@ public class IssReceiver extends BroadcastReceiver {
 
     @Override public void onReceive(Context c, Intent i) {
         String a = i == null ? null : i.getAction();
+        if (IssPass.STOP.equals(a)) { IssPass.cancelNotification(c); return; }
         if (IssPass.ACT.equals(a)) IssPass.fire(c);
         if (IssPass.ACT_HB.equals(a)) IssPass.heartbeat(c);
         IssPass.schedule(c);

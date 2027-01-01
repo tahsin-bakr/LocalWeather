@@ -229,6 +229,12 @@ public class IssPass {
 
     // ------------------------------------------------------------------ the notification
 
+    /** Takes the pass notification away, and the sound with it. */
+    static void cancelNotification(Context c) {
+        try { ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(NID); } catch (Throwable ignore) {}
+        try { c.stopService(new Intent(c, IssPlayService.class)); } catch (Throwable ignore) {}
+    }
+
     static void channel(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -249,11 +255,15 @@ public class IssPass {
         return PendingIntent.getActivity(c, 433, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static Notification build(Context c) {
+    static Notification build(Context c) { return build(c, true); }
+
+    /** v3.18: after the sound stops the same notification is re-posted not ongoing, so he can swipe it. */
+    static Notification build(Context c, boolean ongoing) {
         channel(c);
         PendingIntent open = openIntent(c);
-        PendingIntent stop = PendingIntent.getService(c, 434,
-            new Intent(c, IssPlayService.class).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        // v3.18: Stop cancels the notification itself, whether or not the sound service is still alive.
+        PendingIntent stop = PendingIntent.getBroadcast(c, 434,
+            new Intent(c, IssReceiver.class).setAction(STOP), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String where = sp(c).getString("place", "");
         if (where == null || where.trim().length() == 0) {
             Wx.Place p = place(c);
@@ -268,8 +278,8 @@ public class IssPass {
             .setCategory(Notification.CATEGORY_ALARM)
             .setPriority(Notification.PRIORITY_MAX)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
             .setWhen(System.currentTimeMillis())

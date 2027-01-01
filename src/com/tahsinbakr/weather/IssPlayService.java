@@ -18,6 +18,7 @@
 package com.tahsinbakr.weather;
 
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -45,10 +46,14 @@ import android.os.PowerManager;
 public class IssPlayService extends Service {
 
     static final String STOP = IssPass.STOP;
+    /** v3.18: the pass sound lasts five seconds and then stops on its own. */
+    static final long SOUND_MS = 5000L;
     MediaPlayer mp;
     AudioManager am;
     AudioFocusRequest fr;
     final Handler h = new Handler(Looper.getMainLooper());
+    long startedAt;
+    final Runnable stopSound = new Runnable() { public void run() { cutSound(); } };
     final Runnable safety = new Runnable() { public void run() { finish(); } };
 
     /** The bundled sound, resolved by name so a build without it still compiles and runs. */
@@ -107,11 +112,34 @@ public class IssPlayService extends Service {
         mp.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
         mp.setDataSource(this, src);
         mp.setVolume(1f, 1f);
-        mp.setLooping(true);
+        mp.setLooping(false);            // v3.18: one pass of the sound, cut at five seconds
         mp.setOnErrorListener((m, what, extra) -> { finish(); return true; });
         mp.prepare();
         mp.start();
+        startedAt = android.os.SystemClock.elapsedRealtime();
+        h.postDelayed(stopSound, SOUND_MS);
         h.postDelayed(safety, 5 * 60000L);
+    }
+
+    /**
+     * v3.18: five seconds, then silence. The sound is cut at the deadline to the millisecond and the
+     * player is released; the notification stays, re-posted as a normal one so it can be swiped away,
+     * and the foreground service ends instead of holding the phone awake with nothing to play.
+     */
+    void cutSound() {
+        long late = android.os.SystemClock.elapsedRealtime() - startedAt;
+        if (late < SOUND_MS - 20) { h.postDelayed(stopSound, SOUND_MS - late); return; }
+        try { if (mp != null) { try { mp.stop(); } catch (Throwable ignore) {} mp.release(); mp = null; } } catch (Throwable ignore) {}
+        try { if (fr != null && am != null) am.abandonAudioFocusRequest(fr); } catch (Throwable ignore) {}
+        fr = null;
+        restoreVolume();
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.notify(IssPass.NID, IssPass.build(this, false));
+        } catch (Throwable ignore) {}
+        try { stopForeground(Service.STOP_FOREGROUND_DETACH); } catch (Throwable ignore) {}
+        h.removeCallbacks(safety);
+        stopSelf();
     }
 
     void restoreVolume() {
