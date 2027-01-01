@@ -34,6 +34,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -387,23 +388,125 @@ public class IssActivity extends Activity {
 
     // ------------------------------------------------------------------ live updates
 
-    final Runnable tick = new Runnable() {
+    /**
+     * v3.15: the marker is driven by the orbit on the phone, not by the network.
+     *
+     * The feed is asked for a fix every 15 seconds and that fix is the correction, not the motion.
+     * Between fixes the station's element set is carried forward on the phone and the sub-point is
+     * recomputed for the current second twenty times a second, so the marker moves continuously
+     * instead of stepping once per request. The ground track is regenerated from the same orbit
+     * once a second, so it keeps up with the marker. With no element set on the phone the marker
+     * dead-reckons along the last known course at the station's own ground speed, and a failing
+     * network slows the correction down instead of retrying in a tight loop.
+     */
+    static final long FRAME_MS = 50;              // 20 frames a second
+    static final int FETCH_MIN = 15000, FETCH_MAX = 120000;
+    int fetchMs = FETCH_MIN;
+    IssOrbit.Tle tle;
+    Iss.Fix prevFix;
+    double skewSec;                               // the feed's clock minus ours
+    double corrLat, corrLon;                      // the model's own error at the last fix, degrees
+    long lastReadout, lastTrack;
+
+    final Runnable frame = new Runnable() {
         public void run() {
+            if (io == null || io.isShutdown()) return;
+            paintLive();
+            ui.postDelayed(this, FRAME_MS);
+        }
+    };
+
+    final Runnable poll = new Runnable() {
+        public void run() {
+            if (io == null || io.isShutdown()) return;
             fetch();
-            ui.postDelayed(this, 2000);
         }
     };
 
     @Override protected void onResume() {
         super.onResume();
         io = Executors.newSingleThreadExecutor();
-        ui.post(tick);
+        if (tle == null) tle = IssPass.cachedTle(this);
+        ui.post(frame);
+        ui.post(poll);
+        if (tle == null) {
+            io.execute(() -> {
+                try { IssPass.refreshTle(IssActivity.this); } catch (Throwable ignore) {}
+                final IssOrbit.Tle t = IssPass.cachedTle(IssActivity.this);
+                ui.post(() -> { if (t != null) tle = t; });
+            });
+        }
     }
 
     @Override protected void onPause() {
-        ui.removeCallbacks(tick);
+        ui.removeCallbacks(frame);
+        ui.removeCallbacks(poll);
         if (io != null) { io.shutdownNow(); io = null; }
         super.onPause();
+    }
+
+    /** One frame: move the marker, and once a second refresh the figures and the ground track. */
+    void paintLive() {
+        Iss.Fix f = liveFix();
+        if (f == null) return;
+        if (map != null) map.setFix(f);
+        long now = System.currentTimeMillis();
+        if (now - lastReadout >= 1000) {
+            lastReadout = now;
+            readouts(f);
+            if (tle != null && map != null) { lastTrack = now; map.setTrack(trackFromTle()); updateMapLine(); }
+        }
+    }
+
+    /** Where the station is at this second: the orbit carried forward, corrected by the last fix. */
+    Iss.Fix liveFix() {
+        if (fix == null) return null;
+        double t = System.currentTimeMillis() / 1000.0 + skewSec;
+        Iss.Fix out = new Iss.Fix();
+        out.velKmh = fix.velKmh;
+        out.footprintKm = fix.footprintKm;
+        out.solarLat = fix.solarLat;
+        out.solarLon = fix.solarLon;
+        out.visibility = fix.visibility;
+        out.altKm = fix.altKm;
+        out.ts = Math.round(t);
+        if (tle != null) {
+            double[] p = IssOrbit.subPoint(tle, t);
+            out.lat = p[0] + corrLat;
+            out.lon = Iss.norm(p[1] + corrLon);
+            try { double a = IssOrbit.altitude(tle, t); if (a > 100 && a < 600) out.altKm = a; } catch (Throwable ignore) {}
+        } else {
+            // no element set: carry the last fix forward along the course it was flying
+            double dt = t - fix.ts;
+            double km = Math.max(0, fix.velKmh / 3600.0 * dt);
+            double brg = course();
+            out.lat = fix.lat + Math.toDegrees(km * Math.cos(brg) / 111.32);
+            double cos = Math.cos(Math.toRadians(Math.max(-80, Math.min(80, out.lat))));
+            out.lon = Iss.norm(fix.lon + Math.toDegrees(km * Math.sin(brg) / (111.32 * Math.max(0.02, cos))));
+        }
+        return out;
+    }
+
+    /** Course over the ground from the last two fixes, radians from north; due east when unknown. */
+    double course() {
+        if (prevFix == null) return Math.PI / 2;
+        double p1 = Math.toRadians(prevFix.lat), p2 = Math.toRadians(fix.lat);
+        double dl = Math.toRadians(Iss.norm(fix.lon - prevFix.lon));
+        double y = Math.sin(dl) * Math.cos(p2);
+        double x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+        return Math.atan2(y, x);
+    }
+
+    /** The ground track around the marker, straight from the orbit: 36 min behind, 40 min ahead. */
+    List<Iss.TrackPoint> trackFromTle() {
+        List<Iss.TrackPoint> out = new ArrayList<Iss.TrackPoint>();
+        long now = Math.round(System.currentTimeMillis() / 1000.0 + skewSec);
+        for (int i = -36; i <= 40; i++) {
+            long t = now + i * 60L;
+            double[] p = IssOrbit.subPoint(tle, t);
+            out.add(new Iss.TrackPoint(p[0] + corrLat, Iss.norm(p[1] + corrLon), t));
+        }
+        return out;
     }
 
     void fetch() {
@@ -413,10 +516,17 @@ public class IssActivity extends Activity {
             Iss.Fix f = null;
             try { f = Iss.now(); } catch (Throwable ignore) {}
             final Iss.Fix got = f;
-            ui.post(() -> { inFlight = false; apply(got); });
+            ui.post(() -> {
+                inFlight = false;
+                apply(got);
+                // the next correction comes sooner when the feed is healthy, much later when it is not
+                fetchMs = got == null ? Math.min(FETCH_MAX, Math.max(FETCH_MIN, fetchMs * 2)) : FETCH_MIN;
+                if (io != null && !io.isShutdown()) ui.postDelayed(poll, fetchMs);
+            });
         });
     }
 
+    /** The track from the feed, used only when the phone has no element set to draw it from. */
     void fetchTrack() {
         if (trackInFlight || io == null || io.isShutdown()) return;
         trackInFlight = true;
@@ -453,8 +563,16 @@ public class IssActivity extends Activity {
             return;
         }
         fails = 0;
+        prevFix = fix;
         fix = got;
-        if (map != null) map.setFix(got);
+        skewSec = got.ts - System.currentTimeMillis() / 1000.0;
+        if (tle != null) {
+            try {
+                double[] p = IssOrbit.subPoint(tle, got.ts);
+                corrLat = got.lat - p[0];
+                corrLon = Iss.norm(got.lon - p[1]);
+            } catch (Throwable ignore) { corrLat = 0; corrLon = 0; }
+        }
         if (state != null) {
             state.setText("LIVE");
             GradientDrawable g = new GradientDrawable();
@@ -464,20 +582,25 @@ public class IssActivity extends Activity {
             state.setBackground(g);
             state.setTextColor(0xFFFFE08A);
         }
+        readouts(got);
+        skyFor(got);
+        updateMapLine();
+        if (tle == null) fetchTrack();
+    }
+
+    /** The figures beside the map. Called once a second, from the live position, not from the feed. */
+    void readouts(Iss.Fix got) {
         speed.setText(num(got.velKmh));
         altV.setText(num(got.altKm) + " km");
         latV.setText(coord(got.lat, "N", "S"));
         lonV.setText(coord(got.lon, "E", "W"));
-        visV.setText("eclipsed".equalsIgnoreCase(got.visibility) ? "In Earth's shadow" : "Daylight");
+        visV.setText("eclipsed".equalsIgnoreCase(got.visibility) ? "In Earth\u2019s shadow" : "Daylight");
         footV.setText(num(got.footprintKm) + " km across");
         try {
             Wx.Place p = store.current();
             if (p != null) distV.setText(num(Iss.km(p.lat, p.lon, got.lat, got.lon)) + " km");
         } catch (Throwable ignore) {}
         if (under != null) under.setText("Ground speed \u00B7 updated " + clock(got.ts));
-        skyFor(got);
-        updateMapLine();
-        if (map != null && (map.trackAge() < 0 || map.trackAge() > 5 * 60 * 1000)) fetchTrack();
     }
 
     // ------------------------------------------------------------------ the colour of the ground below

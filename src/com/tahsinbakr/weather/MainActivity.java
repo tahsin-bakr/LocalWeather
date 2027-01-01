@@ -281,6 +281,10 @@ public class MainActivity extends Activity {
         tempRow.setOrientation(LinearLayout.HORIZONTAL);
         tempRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
         tempRow.addView(unitBtn, new LinearLayout.LayoutParams(dpi(48), dpi(32)));
+        // v3.14: the C/F switch sits 4 mm further from the temperature. A translation, not a margin:
+        // the box stays where it was in the row, so the figure beside it and the row's centring do not
+        // move at all - only the chip does, on the same baseline and at the same size.
+        unitBtn.setTranslationX(-Math.round(4f / 25.4f * getResources().getDisplayMetrics().densityDpi));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.leftMargin = dpi(14);
         tempRow.addView(temp, tlp);
@@ -299,8 +303,8 @@ public class MainActivity extends Activity {
         // v3.13: he asked for the card list to sit 5 mm higher. The hero block is what holds the cards
         // down, so it gives up exactly 5 mm of its own height and every card below moves up by that
         // much; nothing inside the hero moves, and no card is touched.
-        int up5mm = Math.round(5f / 25.4f * getResources().getDisplayMetrics().densityDpi);
-        content.addView(hero, new LinearLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels * 62 / 100 - up5mm));
+        int up10mm = Math.round(10f / 25.4f * getResources().getDisplayMetrics().densityDpi);
+        content.addView(hero, new LinearLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels * 62 / 100 - up10mm));
 
 
         hourly = new Views.HourlyStrip(this);
