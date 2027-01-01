@@ -282,7 +282,7 @@ public class IssActivity extends Activity {
         setContentView(root);
         footer.setText("Position and track: wheretheiss.at, free and keyless \u00B7 Map: Natural Earth, public domain\n"
             + "Tahsin Bakr \u00B7 tahsinbakr@protonmail.com\n"
-            + "\u0662\u0660\u0662\u0667 \u00B7 Local Weather v" + ver());
+            + "2027 \u00B7 Local Weather v" + ver());
     }
 
 

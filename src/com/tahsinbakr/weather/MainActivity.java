@@ -747,7 +747,7 @@ public class MainActivity extends Activity {
     /** v3.09: the credits block, then the owner line. Nothing about the open counter. */
     void applyFooter() {
         footer.setText(footerBase + "\n\nTahsin Bakr \u00B7 tahsinbakr@protonmail.com\n"
-            + "\u0662\u0660\u0662\u0667 \u00B7 Local Weather v" + ver());
+            + "2027 \u00B7 Local Weather v" + ver());
     }
 
     String ver() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }

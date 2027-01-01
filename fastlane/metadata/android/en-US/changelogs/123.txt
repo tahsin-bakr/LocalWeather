@@ -1,0 +1,3 @@
+Version 3.12
+
+- The year on the About screens is written in Latin digits (2027) instead of Arabic-Indic digits.
