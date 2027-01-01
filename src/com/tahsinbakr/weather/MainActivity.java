@@ -67,6 +67,12 @@ public class MainActivity extends Activity {
     TextView cmpSub;
     /** v3.11: the pass alarm's line inside the space station card. */
     TextView issPassSub, issPassPill;
+    /** v3.13: the one-time nudge on the station card, and its caption. */
+    LinearLayout issCard;
+    GradientDrawable issCardBg;
+    TextView issHint;
+    android.animation.ValueAnimator issPulse;
+    boolean issPulseDone;
     SensorManager smMini;
     Sensor rotMini;
     float miniDecl = Float.NaN;
@@ -290,7 +296,11 @@ public class MainActivity extends Activity {
         hero.addView(hilo, hl);
         hero.addView(feels, wl);
         hero.addView(status, wl);
-        content.addView(hero, new LinearLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels * 62 / 100));
+        // v3.13: he asked for the card list to sit 5 mm higher. The hero block is what holds the cards
+        // down, so it gives up exactly 5 mm of its own height and every card below moves up by that
+        // much; nothing inside the hero moves, and no card is touched.
+        int up5mm = Math.round(5f / 25.4f * getResources().getDisplayMetrics().densityDpi);
+        content.addView(hero, new LinearLayout.LayoutParams(-1, getResources().getDisplayMetrics().heightPixels * 62 / 100 - up5mm));
 
 
         hourly = new Views.HourlyStrip(this);
@@ -429,7 +439,7 @@ public class MainActivity extends Activity {
         issLp.leftMargin = dpi(14);
         issRow.addView(issCol, issLp);
         issRow.addView(tv("\u203A", 24, 0xCCFFFFFF, 3), new LinearLayout.LayoutParams(-2, -2));
-        issRow.setOnClickListener(v -> startActivity(new Intent(this, IssActivity.class)));
+        issRow.setOnClickListener(v -> { dismissIssHint(); startActivity(new Intent(this, IssActivity.class)); });
         // v3.11: the pass alarm, on its own row inside the same card, so it is found where the
         // station is and not buried in a settings list.
         LinearLayout issBody = new LinearLayout(this);
@@ -457,9 +467,36 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(-2, -2);
         pillLp.leftMargin = dpi(10);
         passRow.addView(issPassPill, pillLp);
-        passRow.setOnClickListener(v -> startActivity(new Intent(this, IssPassSetup.class)));
+        passRow.setOnClickListener(v -> { dismissIssHint(); startActivity(new Intent(this, IssPassSetup.class)); });
         issBody.addView(passRow, new LinearLayout.LayoutParams(-1, -2));
-        addCard(card("SPACE STATION", issBody, false));
+        // v3.13: the one line of guidance under the card's rows, shown on the first launch only.
+        issHint = tv("Tap here to open the station - the pass alarm is on this card", 11.5f, 0x88FFFFFF, 0);
+        issHint.setGravity(Gravity.CENTER);
+        issHint.setPadding(dpi(16), dpi(2), dpi(16), dpi(12));
+        issHint.setVisibility(View.GONE);
+        issBody.addView(issHint, new LinearLayout.LayoutParams(-1, -2));
+        // The card is built here rather than by card() so its own background is in reach: the one-time
+        // pulse brightens exactly that stroke and fill, in the same two colours, and puts them back.
+        issCard = new LinearLayout(this);
+        issCard.setOrientation(LinearLayout.VERTICAL);
+        issCardBg = new GradientDrawable();
+        issCardBg.setColor(0x40101828);
+        issCardBg.setCornerRadius(dpi(22));
+        issCardBg.setStroke(Math.max(1, dpi(0.8f)), 0x26FFFFFF);
+        issCard.setBackground(issCardBg);
+        TextView issTitle = tv("SPACE STATION", 13, 0xBBFFFFFF, 2);
+        issTitle.setGravity(Gravity.LEFT);
+        issTitle.setShadowLayer(0, 0, 0, 0);
+        issTitle.setAllCaps(true);
+        issTitle.setLetterSpacing(0.08f);
+        issTitle.setPadding(dpi(16), dpi(14), dpi(16), dpi(4));
+        issCard.addView(issTitle, new LinearLayout.LayoutParams(-1, -2));
+        issCard.addView(issBody, new LinearLayout.LayoutParams(-1, -2));
+        issCard.setOnClickListener(v -> { dismissIssHint(); startActivity(new Intent(this, IssActivity.class)); });
+        addCard(issCard);
+        // v3.13: the pass row is filled from what is already on the phone, so the ON pill and the next
+        // pass are there on the very first frame instead of waiting for the background refresh.
+        updateIssPass();
         tiles = new Views.NowGrid(this);
         addCard(card("Current weather", tiles, false));
         air = new Views.AirCard(this);
@@ -517,6 +554,10 @@ public class MainActivity extends Activity {
         maybeSetup();
         maybeGuide(root);
         askNotifWhenIdle();
+        // v3.13: the nudge is spent only when the card is really on screen, so it can never burn
+        // itself off while the card is below the fold.
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> maybePulseIss());
+        scroll.postDelayed(this::maybePulseIss, 900);
     }
 
     /** v2.62: is this check still missing? Read live, so the sheet and the banner always tell the truth. */
@@ -751,6 +792,63 @@ public class MainActivity extends Activity {
     }
 
     String ver() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
+
+    /**
+     * v3.13: the first launch after install. The station card pulses three times, in its own two
+     * colours, and a single muted line says what tapping it does. It runs once, only when the card
+     * is actually on screen, and it stops the moment he taps the card.
+     */
+    void maybePulseIss() {
+        if (issCard == null || issPulse != null || issPulseDone) return;
+        if (getSharedPreferences("wx", 0).getBoolean("issPulseSeen", false)) { if (issHint != null) issHint.setVisibility(View.GONE); return; }
+        if (!issCardOnScreen()) return;
+        issPulseDone = true;
+        getSharedPreferences("wx", 0).edit().putBoolean("issPulseSeen", true).apply();
+        if (issHint != null) issHint.setVisibility(View.VISIBLE);
+        issPulse = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        issPulse.setDuration(420);
+        issPulse.setRepeatCount(5);
+        issPulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        issPulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        issPulse.addUpdateListener(a -> {
+            float t = (Float) a.getAnimatedValue();
+            int stroke = (int) (0x26 + (0xC6 - 0x26) * t);
+            int fill = (int) (0x40 + (0x66 - 0x40) * t);
+            if (issCardBg == null) return;
+            issCardBg.setStroke(Math.max(1, dpi(0.8f)), (stroke << 24) | 0x00FFFFFF);
+            issCardBg.setColor((fill << 24) | 0x00101828);
+        });
+        issPulse.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { stopIssPulse(); }
+        });
+        issPulse.start();
+    }
+
+    /** Ends the pulse and puts the card back exactly as it was. The caption stays until he taps. */
+    void stopIssPulse() {
+        try { if (issPulse != null) { issPulse.cancel(); issPulse = null; } } catch (Throwable ignore) {}
+        if (issCardBg != null) {
+            issCardBg.setStroke(Math.max(1, dpi(0.8f)), 0x26FFFFFF);
+            issCardBg.setColor(0x40101828);
+        }
+    }
+
+    /** He tapped the card: the nudge is done for good. */
+    void dismissIssHint() {
+        stopIssPulse();
+        if (issHint != null) issHint.setVisibility(View.GONE);
+    }
+
+    /** Is any useful part of the station card inside the window right now? */
+    boolean issCardOnScreen() {
+        try {
+            if (issCard == null || scroll == null || issCard.getHeight() <= 0) return false;
+            int[] loc = new int[2];
+            issCard.getLocationInWindow(loc);
+            int h = getResources().getDisplayMetrics().heightPixels;
+            return loc[1] + issCard.getHeight() > dpi(90) && loc[1] < h - dpi(140);
+        } catch (Throwable t) { return false; }
+    }
 
     /** v3.11: the pass alarm line on the station card, always read from what is really scheduled. */
     void updateIssPass() {
