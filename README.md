@@ -77,8 +77,8 @@ fastlane/metadata/        store metadata (title, descriptions, icon)
 
 The app talks only to those services. It also sends an anonymous "the app was opened" counter: at most one empty request a day
 per install to the developer's own site. It carries no identifier, no location, no advertising
-or device id, and the site keeps only a count. There is no switch for it in 3.09: the line in
-the About block that used to turn it on was removed.
+or device id, and the site keeps only a count. There is no switch for it since 3.09: the line
+in the About block that used to turn it on was removed.
 
 ## Licence
 

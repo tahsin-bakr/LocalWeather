@@ -688,6 +688,35 @@ public class Views {
     }
 
     /** v2.94: the settings gear as its own button, for the card's title line. */
+    /** v3.10 test build: the small station glyph on the home card: a globe with an orbit and a dot. */
+    public static class IssGlyph extends View {
+        public IssGlyph(Context c) { super(c); }
+        @Override protected void onDraw(Canvas c) {
+            float d = getResources().getDisplayMetrics().density;
+            float w = getWidth(), h = getHeight();
+            float cx = w / 2f, cy = h / 2f;
+            float r = Math.min(w, h) * 0.32f;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.3f * d);
+            p.setColor(0xCCFFFFFF);
+            c.drawCircle(cx, cy, r, p);
+            p.setColor(0x66FFFFFF);
+            p.setStrokeWidth(1.0f * d);
+            c.drawOval(new RectF(cx - r * 0.42f, cy - r, cx + r * 0.42f, cy + r), p);
+            c.drawLine(cx - r, cy, cx + r, cy, p);
+            c.save();
+            c.rotate(-22, cx, cy);
+            p.setColor(0xFFFFC83D);
+            p.setStrokeWidth(1.3f * d);
+            c.drawOval(new RectF(cx - r * 1.45f, cy - r * 0.60f, cx + r * 1.45f, cy + r * 0.60f), p);
+            c.restore();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFE08A);
+            c.drawCircle(cx + r * 1.20f, cy - r * 0.40f, 2.6f * d, p);
+        }
+    }
+
     public static class GearBtn extends View {
         public GearBtn(Context c) { super(c); setClickable(true); }
         @Override protected void onDraw(Canvas c) {

@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     /** v3.03: the live rose on the compass card under the prayer times. */
     Views.MiniCompass mini;
     TextView cmpSub;
+    /** v3.11: the pass alarm's line inside the space station card. */
+    TextView issPassSub, issPassPill;
     SensorManager smMini;
     Sensor rotMini;
     float miniDecl = Float.NaN;
@@ -409,6 +411,55 @@ public class MainActivity extends Activity {
         addCard(card("MOON", moon, false));
         sun = new Views.SunCard(this);
         addCard(card("SUN", sun, false));
+        // v3.10 test build: the station card, its own card under the sun card
+        LinearLayout issRow = new LinearLayout(this);
+        issRow.setOrientation(LinearLayout.HORIZONTAL);
+        issRow.setGravity(Gravity.CENTER_VERTICAL);
+        issRow.setPadding(dpi(16), dpi(2), dpi(14), dpi(14));
+        issRow.addView(new Views.IssGlyph(this), new LinearLayout.LayoutParams(dpi(48), dpi(48)));
+        LinearLayout issCol = new LinearLayout(this);
+        issCol.setOrientation(LinearLayout.VERTICAL);
+        TextView issT = tv("Space station", 16, 0xFFFFFFFF, 0);
+        issT.setGravity(Gravity.LEFT);
+        TextView issS = tv("Live position, speed and ground track", 12.5f, 0xAAFFFFFF, 0);
+        issS.setGravity(Gravity.LEFT);
+        issCol.addView(issT, new LinearLayout.LayoutParams(-2, -2));
+        issCol.addView(issS, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams issLp = new LinearLayout.LayoutParams(0, -2, 1f);
+        issLp.leftMargin = dpi(14);
+        issRow.addView(issCol, issLp);
+        issRow.addView(tv("\u203A", 24, 0xCCFFFFFF, 3), new LinearLayout.LayoutParams(-2, -2));
+        issRow.setOnClickListener(v -> startActivity(new Intent(this, IssActivity.class)));
+        // v3.11: the pass alarm, on its own row inside the same card, so it is found where the
+        // station is and not buried in a settings list.
+        LinearLayout issBody = new LinearLayout(this);
+        issBody.setOrientation(LinearLayout.VERTICAL);
+        issBody.addView(issRow, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout passRow = new LinearLayout(this);
+        passRow.setOrientation(LinearLayout.HORIZONTAL);
+        passRow.setGravity(Gravity.CENTER_VERTICAL);
+        passRow.setPadding(dpi(16), 0, dpi(14), dpi(14));
+        LinearLayout passCol = new LinearLayout(this);
+        passCol.setOrientation(LinearLayout.VERTICAL);
+        TextView passT = tv("Pass alarm", 15, 0xFFFFFFFF, 0);
+        passT.setGravity(Gravity.LEFT);
+        issPassSub = tv("", 12.5f, 0xAAFFFFFF, 0);
+        issPassSub.setGravity(Gravity.LEFT);
+        issPassSub.setPadding(0, dpi(2), 0, 0);
+        passCol.addView(passT, new LinearLayout.LayoutParams(-1, -2));
+        passCol.addView(issPassSub, new LinearLayout.LayoutParams(-1, -2));
+        issPassPill = tv("ON", 11, 0xFF08131F, 2);
+        issPassPill.setGravity(Gravity.CENTER);
+        issPassPill.setAllCaps(true);
+        issPassPill.setLetterSpacing(0.08f);
+        issPassPill.setPadding(dpi(13), dpi(6), dpi(13), dpi(6));
+        passRow.addView(passCol, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(-2, -2);
+        pillLp.leftMargin = dpi(10);
+        passRow.addView(issPassPill, pillLp);
+        passRow.setOnClickListener(v -> startActivity(new Intent(this, IssPassSetup.class)));
+        issBody.addView(passRow, new LinearLayout.LayoutParams(-1, -2));
+        addCard(card("SPACE STATION", issBody, false));
         tiles = new Views.NowGrid(this);
         addCard(card("Current weather", tiles, false));
         air = new Views.AirCard(this);
@@ -651,6 +702,7 @@ public class MainActivity extends Activity {
         if (store.followsGps() && Store.hasLoc(this) && store.gpsAge() > 2 * 60 * 1000) locateAndRefresh();
         WidgetProvider.schedule(this);
         Azan.schedule(this);
+        IssPass.refreshAsync(this, this::updateIssPass);
         ui.removeCallbacks(auto);
         ui.postDelayed(auto, 4L * 3600 * 1000);
         tickTimeViews();
@@ -694,10 +746,26 @@ public class MainActivity extends Activity {
     boolean locTried;
     /** v3.09: the credits block, then the owner line. Nothing about the open counter. */
     void applyFooter() {
-        footer.setText(footerBase + "\n\nTahsin Bakr \u00B7 tahsinbakr@protonmail.com\nLocal Weather v" + ver());
+        footer.setText(footerBase + "\n\nTahsin Bakr \u00B7 tahsinbakr@protonmail.com\n"
+            + "\u0662\u0660\u0662\u0667 \u00B7 Local Weather v" + ver());
     }
 
     String ver() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; } }
+
+    /** v3.11: the pass alarm line on the station card, always read from what is really scheduled. */
+    void updateIssPass() {
+        if (issPassSub == null) return;
+        issPassSub.setText(IssPass.nextLine(this));
+        boolean on = IssPass.on(this);
+        if (issPassPill != null) {
+            issPassPill.setText(on ? "ON" : "OFF");
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dpi(12));
+            g.setColor(on ? 0xFFFFE08A : 0x33FFFFFF);
+            issPassPill.setBackground(g);
+            issPassPill.setTextColor(on ? 0xFF08131F : 0xCCFFFFFF);
+        }
+    }
     /** v2.55: one tick a minute while the screen is visible, so the next-prayer line, the gold highlight on
      *  the strip and every other clock-dependent view roll over on their own instead of freezing at the
      *  moment the screen was first drawn. */

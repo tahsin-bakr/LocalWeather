@@ -1,0 +1,8 @@
+Version 3.11
+
+- ISS pass alarm: the station's next pass over your area is computed on the phone, and an alarm
+  on the alarm stream plays when it rises, with a full-screen station card over the lock screen
+  and a Dismiss button.
+- A Pass alarm row on the space station card shows the next pass, the permission status and a
+  "Play it" test.
+- Pass times are worked out from the orbit on the phone, so they keep working offline.

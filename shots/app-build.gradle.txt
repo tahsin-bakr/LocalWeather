@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.tahsinbakr.weather'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.tahsinbakr.weather'
+        minSdk 26
+        targetSdk 34
+        versionCode 121
+        versionName '3.10'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+        test {
+            java.srcDirs = ['test']
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                maxHeapSize = '700m'
+                systemProperty 'robolectric.logging', 'stdout'
+                testLogging { showStandardStreams = true }
+            }
+        }
+    }
+
+    lint { abortOnError false }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.12.2'
+}
